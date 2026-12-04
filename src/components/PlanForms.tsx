@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { addGoalAction, saveAssumptionsAction, setAssetLoansAction } from "@/app/actions/planning";
 import { Field, FormMessage, Submit } from "@/components/ui/forms";
 
@@ -72,33 +72,61 @@ export function AddGoalForm({ accounts }: { accounts: { id: number; label: strin
   );
 }
 
-export function AssumptionsForm({ investmentReturn, monthlySavings, measured }: { investmentReturn: string; monthlySavings: string; measured: string | null }) {
+export function AssumptionsForm({
+  investmentReturn,
+  monthlySavings,
+  source,
+  measured,
+  budget,
+}: {
+  investmentReturn: string;
+  monthlySavings: string;
+  source: "budget" | "measured" | "fixed";
+  /** Each source's figure, formatted; null where there's nothing to work it out from. */
+  measured: string | null;
+  budget: string | null;
+}) {
   const [state, action] = useActionState(saveAssumptionsAction, {});
+  const [from, setFrom] = useState(source);
+  const options = [
+    { value: "budget", label: "Your budget", detail: budget ? `${budget} a month: what it leaves over the next year, seasons included.` : "Add lines on the Budget page first." },
+    { value: "measured", label: "Your recent average", detail: measured ? `${measured} a month over the last six months of transactions.` : "Once transactions come in; until then, 0." },
+    { value: "fixed", label: "A set amount", detail: "Whatever you enter below." },
+  ] as const;
   return (
     <form action={action} className="space-y-4">
       <FormMessage error={state.error} done={state.done} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label="Investment return per year (%)"
-          name="investmentReturn"
-          inputMode="decimal"
-          defaultValue={investmentReturn}
-          required
-          hint="After inflation, a long-run stock and bond mix has returned roughly 4–6%."
-        />
-        <Field
-          label="Monthly savings"
-          name="monthlySavings"
-          inputMode="decimal"
-          defaultValue={monthlySavings}
-          placeholder={measured ?? "1,000"}
-          hint={
-            measured
-              ? `Blank uses your last six months' average from transactions (${measured}).`
-              : "Blank uses your recent average once transactions come in; until then, 0."
-          }
-        />
-      </div>
+      <Field
+        label="Investment return per year (%)"
+        name="investmentReturn"
+        inputMode="decimal"
+        defaultValue={investmentReturn}
+        required
+        hint="After inflation, a long-run stock and bond mix has returned roughly 4–6%."
+      />
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium">Monthly savings come from</legend>
+        {options.map((o) => (
+          <label key={o.value} className="flex items-start gap-2 text-sm">
+            <input
+              type="radio"
+              name="savingsFrom"
+              value={o.value}
+              checked={from === o.value}
+              onChange={() => setFrom(o.value)}
+              disabled={o.value === "budget" && !budget}
+              className="mt-1 accent-accent"
+            />
+            <span>
+              {o.label}
+              <span className="block text-xs text-muted">{o.detail}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {from === "fixed" && (
+        <Field label="Monthly savings" name="monthlySavings" inputMode="decimal" defaultValue={monthlySavings} placeholder="1,000" required />
+      )}
       <Submit tone="quiet">Save assumptions</Submit>
     </form>
   );

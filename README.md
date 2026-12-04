@@ -112,9 +112,40 @@ money put in and taken out, and the rest is put down to growth at the
 forecast's assumed return. Estimated days are dashed on the charts and
 marked in tables and exports; a real reading always replaces an estimate.
 
+**Budget** is a monthly plan by hand — each bill and paycheck with its
+amount, due day and how often it comes — checked against transactions:
+
+- **Matching.** A line's match words pick its transactions out of any
+  account (“Rocket Mortgage”, “Payroll”); the longest match wins. On a
+  line's page, tick or untick charges to place them by hand — that always
+  wins, and unticking one leaves it out of the budget.
+- **A credit card** is one line for everything on it no other line claims.
+  A bill charged to the card with its own line (a health premium) counts
+  there, not toward the card. Payments to the card are never spending.
+- **Paid.** A bill is paid once its charge posts this month (90% of a fixed
+  amount is enough); the Budget page counts bills paid and flags overdue
+  ones a day after their due day. A line nothing can match says so rather
+  than calling itself overdue.
+- **Predicted.** Bills that vary — utilities, a card's statement — are
+  predicted from up to 24 past periods: seasonality taken out, a
+  recency-weighted average of the last six, then the month's seasonality
+  put back. Until there's a year of history the seasonal curve is your
+  home state's climate (heating peaks in a cold winter, cooling in a hot
+  summer); after it, your own pattern takes over most of the weight. Each
+  prediction says how it was worked out, with a likely range.
+- **Still to come.** This month's income not yet received and bills not yet
+  paid, by day — a card as one payment for its last statement — so paid
+  bills drop out.
+
+Quarterly and yearly bills are budgeted as a monthly set-aside and expected
+one period after they last posted. Recurring charges no line picks up are
+offered as one-click lines.
+
 **Forecast** projects net worth from everything above plus your monthly
-savings (the last six months' average from transactions, unless you set
-one) and an assumed investment return; goals are checked against it.
+savings and an assumed investment return; goals are checked against it.
+Monthly savings come from your budget (what it leaves, averaged over the
+next twelve months, seasons included) once you have one, or from the last
+six months' average from transactions, or an amount you set.
 
 Balances refresh by themselves about once a day (hourly retries after a
 failure), from a timer inside the server — nothing outside the tailnet can
@@ -285,6 +316,7 @@ src/lib/               pure, framework-free, unit-tested
   valuation.ts         asset estimates: fixed, yearly depreciation, home index
   cash-flow.ts         monthly in/out by category, savings average, recurring charges
   forecast.ts          net worth projected month by month; goal progress
+  budget.ts            budget lines: matching, paid status, seasonal predictions, cash still to come
   account-kinds.ts     Plaid types → cash, investment, property, credit, mortgage…
   net-worth.ts         assets − liabilities
   history.ts           daily series from sparse snapshots; what changed, and why
@@ -301,6 +333,7 @@ src/server/            the database, identity and bank data
   transactions.ts      Plaid transaction sync results, stored and read per user
   backfill.ts          balances before linking, saved as estimated snapshots
   planning.ts          forecast assumptions, goals, and the forecast's inputs
+  budget.ts            budget lines, charges placed by hand, home state
   sync.ts              one refresh pass: fetch, snapshot, record errors by code
   scheduler.ts         the hourly timer that runs it, and the nightly backup
   backup.ts            backups: consistent copy, encrypt, prune

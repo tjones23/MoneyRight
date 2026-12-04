@@ -4,6 +4,7 @@ import { transaction } from "./db";
 import { assetLoans, listAccounts, listAssets, listConnections, listScheduledLoans, snapshots } from "./finance";
 import { forecastSettings, listGoals } from "./planning";
 import { listTransactions } from "./transactions";
+import { budgetChoices, homeState, listBudgetLines } from "./budget";
 import { pruneHomeIndex } from "./home-index";
 import { listPasskeys } from "./passkeys";
 import { listPushDevices } from "./push";
@@ -82,10 +83,35 @@ export function exportUserData(ctx: Ctx, userId: number) {
       categoryDetailed: t.categoryDetailed,
       pending: t.pending,
     })),
-    forecastAssumptions: (({ investmentReturnBps, monthlySavingsCents }) => ({
+    forecastAssumptions: (({ investmentReturnBps, monthlySavingsCents, savingsSource }) => ({
       investmentReturnPercent: investmentReturnBps / 100,
       monthlySavings: monthlySavingsCents === null ? null : monthlySavingsCents / 100,
+      monthlySavingsFrom: savingsSource,
     }))(forecastSettings(ctx.db, userId)),
+    budget: {
+      homeState: homeState(ctx.db, userId),
+      lines: listBudgetLines(ctx.db, userId).map((l) => ({
+        id: l.id,
+        name: l.name,
+        kind: l.kind,
+        mode: l.mode,
+        amount: l.amountCents / 100,
+        frequency: l.frequency,
+        dueDay: l.dueDay,
+        autopay: l.autopay,
+        matchWords: l.terms,
+        accountId: l.accountId,
+        statementCloseDay: l.statementCloseDay,
+        seasonal: l.seasonal,
+      })),
+      // Transactions placed by hand on a line, or left out of the budget.
+      chosenByHand: [...budgetChoices(ctx.db, userId)].map(([transactionId, lineId]) => {
+        const t = ctx.db.prepare("SELECT day, name, amount_cents FROM transactions WHERE id = ?").get(transactionId) as
+          | { day: string; name: string; amount_cents: number }
+          | undefined;
+        return { day: t?.day, name: t?.name, amount: t ? -t.amount_cents / 100 : null, lineId, leftOut: lineId === null };
+      }),
+    },
     goals: listGoals(ctx.db, userId).map((g) => ({
       name: g.name,
       accountId: g.accountId,
@@ -103,10 +129,13 @@ export async function deleteFinancialData(ctx: Ctx, providers: Providers, userId
   for (const connection of listConnections(ctx.db, userId)) await revokeConnection(ctx, providers, connection);
   transaction(ctx.db, () => {
     ctx.db.prepare("DELETE FROM connections WHERE user_id = ?").run(userId);
-    // Transactions, equity links and account goals go with the accounts; net-worth goals and assumptions too.
+    // Transactions, equity links and account goals go with the accounts; net-worth goals, assumptions and the budget too.
     ctx.db.prepare("DELETE FROM accounts WHERE user_id = ?").run(userId);
     ctx.db.prepare("DELETE FROM goals WHERE user_id = ?").run(userId);
     ctx.db.prepare("DELETE FROM forecast_settings WHERE user_id = ?").run(userId);
+    // Choices made by hand went with the transactions.
+    ctx.db.prepare("DELETE FROM budget_lines WHERE user_id = ?").run(userId);
+    ctx.db.prepare("DELETE FROM budget_settings WHERE user_id = ?").run(userId);
     pruneHomeIndex(ctx.db);
     logEvent(ctx.db, userId, "financial-data-deleted", now);
   });
