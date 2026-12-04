@@ -147,7 +147,7 @@ describe("investment backfill", () => {
   const brokerage = account("ira", "investment", "ira", 10_000);
 
   it("takes off contributions and assumed growth, once, back to the earliest transaction", async () => {
-    saveForecastSettings(ctx.db, alex, { investmentReturnBps: 0, monthlySavingsCents: null }, T0);
+    saveForecastSettings(ctx.db, alex, { investmentReturnBps: 0, monthlySavingsCents: null, savingsSource: null }, T0);
     const { seen, providers } = fakePlaid({
       accounts: [brokerage],
       products: ["investments"],

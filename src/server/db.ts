@@ -319,6 +319,47 @@ const MIGRATIONS: string[] = [
     created_at INTEGER NOT NULL
   );
   `,
+  // 11: a budget — lines planned by hand, checked against transactions (lib/budget.ts).
+  `
+  CREATE TABLE budget_lines (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('income', 'expense')),
+    -- fixed: the same each time; variable: predicted from history; card: everything on a card no other line claims.
+    mode TEXT NOT NULL CHECK (mode IN ('fixed', 'variable', 'card')),
+    -- Per charge: a quarterly bill's quarterly amount; for variable lines and cards, the estimate.
+    amount_cents INTEGER NOT NULL,
+    frequency TEXT NOT NULL CHECK (frequency IN ('monthly', 'quarterly', 'yearly')),
+    due_day INTEGER CHECK (due_day BETWEEN 1 AND 31),
+    autopay INTEGER NOT NULL DEFAULT 0,
+    -- Comma-separated words matched against a transaction's name and merchant.
+    match_terms TEXT NOT NULL DEFAULT '',
+    -- A card line's card; on another line, the only account its charges count from.
+    account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+    statement_close_day INTEGER CHECK (statement_close_day BETWEEN 1 AND 31),
+    seasonal TEXT NOT NULL DEFAULT 'none',
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX budget_lines_user ON budget_lines(user_id);
+
+  -- Transactions placed by hand: toward a line, or (line_id null) left out of the budget.
+  CREATE TABLE budget_choices (
+    transaction_id INTEGER PRIMARY KEY REFERENCES transactions(id) ON DELETE CASCADE,
+    line_id INTEGER REFERENCES budget_lines(id) ON DELETE CASCADE
+  );
+  CREATE INDEX budget_choices_line ON budget_choices(line_id);
+
+  CREATE TABLE budget_settings (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    -- Two-letter state, for the climate that shapes seasonal bills.
+    home_state TEXT
+  );
+
+  -- Where the forecast's monthly savings come from: 'budget', 'measured' or 'fixed'.
+  -- Null (as before budgets): fixed if an amount is set, else the budget if there is one, else measured.
+  ALTER TABLE forecast_settings ADD COLUMN savings_source TEXT;
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

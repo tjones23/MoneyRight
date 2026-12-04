@@ -73,11 +73,19 @@ export async function saveAssumptionsAction(_prev: PlanFormState, form: FormData
   const { user } = await requireUser();
   return attempt(() => {
     const rate = parseDecimalToCents(field(form, "investmentReturn") || "0"); // "5" → 500 bps
+    const source = field(form, "savingsFrom");
     const savingsText = field(form, "monthlySavings");
     const savings = savingsText ? parseDecimalToCents(savingsText.replace(/^−/, "-")) : null;
     if (rate === null || rate < -2000 || rate > 2000) throw new AccountError("Enter the yearly investment return as a percent, e.g. 5.");
-    if (savingsText && savings === null) throw new AccountError("Monthly savings should be a dollar amount, or blank.");
-    saveForecastSettings(appContext().db, user.id, { investmentReturnBps: rate, monthlySavingsCents: savings }, Date.now());
+    if (source !== "budget" && source !== "measured" && source !== "fixed") throw new AccountError("Pick where monthly savings come from.");
+    if (savingsText && savings === null) throw new AccountError("Monthly savings should be a dollar amount.");
+    if (source === "fixed" && savings === null) throw new AccountError("Enter the monthly savings to use.");
+    saveForecastSettings(
+      appContext().db,
+      user.id,
+      { investmentReturnBps: rate, monthlySavingsCents: savings, savingsSource: source },
+      Date.now(),
+    );
     return "Saved — the forecast uses these now.";
   });
 }

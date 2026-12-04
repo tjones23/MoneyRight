@@ -7,7 +7,7 @@ import { deleteGoalAction } from "@/app/actions/planning";
 import { requireUser } from "@/server/auth";
 import { appContext } from "@/server/context";
 import { listAccounts } from "@/server/finance";
-import { forecastAccounts, forecastSettings, listGoals, measuredSavings } from "@/server/planning";
+import { forecastAccounts, forecastSavings, forecastSettings, listGoals } from "@/server/planning";
 import { isLiability, KIND_LABEL, KIND_ORDER } from "@/lib/account-kinds";
 import { forecast, goalProgress } from "@/lib/forecast";
 import { todayKey } from "@/lib/local-date";
@@ -46,8 +46,8 @@ export default async function ForecastPage({ searchParams }: PageProps<"/forecas
   const months = HORIZONS[horizon];
 
   const settings = forecastSettings(db, user.id);
-  const measured = measuredSavings(db, user.id, today);
-  const savings = settings.monthlySavingsCents ?? measured ?? 0;
+  const saved = forecastSavings(db, user.id, today, settings);
+  const savings = saved.cents;
   const inputs = forecastAccounts(db, user.id, today);
   const f = forecast(inputs, { investmentReturnBps: settings.investmentReturnBps, monthlySavingsCents: savings }, today, GOAL_MONTHS);
   const end = months;
@@ -190,13 +190,21 @@ export default async function ForecastPage({ searchParams }: PageProps<"/forecas
         <Section
           title="Assumptions"
           subtitle={`Saving ${formatChange(savings)} a month${
-            settings.monthlySavingsCents === null ? (measured === null ? " (no transactions to measure yet)" : " — your recent average") : " — as you set it"
+            saved.source === "budget"
+              ? " — what your budget leaves, averaged over the next year"
+              : saved.source === "fixed"
+                ? " — as you set it"
+                : saved.measuredCents === null
+                  ? " (no transactions to measure yet)"
+                  : " — your recent average"
           }; investments growing ${(settings.investmentReturnBps / 100).toFixed(1)}% a year. Linked loans keep paying down at their last 90 days' pace; a home follows its ZIP's last five years, capped at 8% either way.`}
         >
           <AssumptionsForm
             investmentReturn={(settings.investmentReturnBps / 100).toFixed(1)}
             monthlySavings={settings.monthlySavingsCents === null ? "" : (settings.monthlySavingsCents / 100).toFixed(2)}
-            measured={measured === null ? null : formatChange(measured)}
+            source={saved.source}
+            measured={saved.measuredCents === null ? null : formatChange(saved.measuredCents)}
+            budget={saved.budgetCents === null ? null : formatChange(saved.budgetCents)}
           />
         </Section>
       </PageBody>

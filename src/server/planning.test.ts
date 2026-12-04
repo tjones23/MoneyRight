@@ -110,7 +110,7 @@ describe("transactions", () => {
     const { providers } = fakePlaid(["transactions"], [page([tx("t1", 1)])]);
     await syncConnection(ctx, providers, link(), T0);
     addGoal(ctx.db, alex, { name: "1M", accountId: null, targetCents: 1_000_000_00, targetDate: null }, T0);
-    saveForecastSettings(ctx.db, alex, { investmentReturnBps: 700, monthlySavingsCents: null }, T0);
+    saveForecastSettings(ctx.db, alex, { investmentReturnBps: 700, monthlySavingsCents: null, savingsSource: null }, T0);
     expect(exportUserData(ctx, alex).transactions).toHaveLength(1);
     await deleteFinancialData(ctx, { plaid: null }, alex, T0);
     expect(listTransactions(ctx.db, alex)).toEqual([]);

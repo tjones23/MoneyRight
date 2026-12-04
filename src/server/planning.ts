@@ -4,6 +4,8 @@ import { listAccounts, listAssets, listScheduledLoans, snapshots } from "./finan
 import { homeIndex } from "./home-index";
 import { listTransactions } from "./transactions";
 import { averageMonthlyNet } from "@/lib/cash-flow";
+import { budgetContext, listBudgetLines } from "./budget";
+import { budgetedSavings, monthOf } from "@/lib/budget";
 import type { ForecastAccount, Goal } from "@/lib/forecast";
 import { addDays, type DateKey } from "@/lib/local-date";
 
@@ -11,28 +13,51 @@ import { addDays, type DateKey } from "@/lib/local-date";
 
 export const DEFAULT_INVESTMENT_RETURN_BPS = 500;
 
+export type SavingsSource = "budget" | "measured" | "fixed";
+
 export interface ForecastSettings {
   investmentReturnBps: number;
-  /** Null: use the recent average from transactions. */
+  /** The amount when the source is fixed. */
   monthlySavingsCents: number | null;
+  /** Null: as chosen before budgets — fixed if an amount is set, else the budget if there is one, else measured. */
+  savingsSource: SavingsSource | null;
 }
 
 export function forecastSettings(db: DatabaseSync, userId: number): ForecastSettings {
   const row = db.prepare("SELECT * FROM forecast_settings WHERE user_id = ?").get(userId) as
-    | { investment_return_bps: number; monthly_savings_cents: number | null }
+    | { investment_return_bps: number; monthly_savings_cents: number | null; savings_source: SavingsSource | null }
     | undefined;
   return {
     investmentReturnBps: row?.investment_return_bps ?? DEFAULT_INVESTMENT_RETURN_BPS,
     monthlySavingsCents: row?.monthly_savings_cents ?? null,
+    savingsSource: row?.savings_source ?? null,
   };
 }
 
 export function saveForecastSettings(db: DatabaseSync, userId: number, s: ForecastSettings, now: number) {
   db.prepare(
-    `INSERT INTO forecast_settings (user_id, investment_return_bps, monthly_savings_cents, updated_at) VALUES (?, ?, ?, ?)
+    `INSERT INTO forecast_settings (user_id, investment_return_bps, monthly_savings_cents, savings_source, updated_at) VALUES (?, ?, ?, ?, ?)
      ON CONFLICT (user_id) DO UPDATE SET investment_return_bps = excluded.investment_return_bps,
-       monthly_savings_cents = excluded.monthly_savings_cents, updated_at = excluded.updated_at`,
-  ).run(userId, s.investmentReturnBps, s.monthlySavingsCents, now);
+       monthly_savings_cents = excluded.monthly_savings_cents, savings_source = excluded.savings_source, updated_at = excluded.updated_at`,
+  ).run(userId, s.investmentReturnBps, s.monthlySavingsCents, s.savingsSource, now);
+}
+
+export interface Savings {
+  cents: number;
+  source: SavingsSource;
+  /** Each source's figure, for the form; null where there's nothing to work it out from. */
+  measuredCents: number | null;
+  budgetCents: number | null;
+}
+
+/** The monthly savings the forecast adds up, and where they come from. */
+export function forecastSavings(db: DatabaseSync, userId: number, today: DateKey, settings = forecastSettings(db, userId)): Savings {
+  const measuredCents = measuredSavings(db, userId, today);
+  const budgetCents = listBudgetLines(db, userId).length ? budgetedSavings(budgetContext(db, userId, today), monthOf(today)) : null;
+  const source: SavingsSource =
+    settings.savingsSource ?? (settings.monthlySavingsCents !== null ? "fixed" : budgetCents !== null ? "budget" : "measured");
+  const cents = source === "fixed" ? settings.monthlySavingsCents : source === "budget" ? budgetCents : measuredCents;
+  return { cents: cents ?? 0, source, measuredCents, budgetCents };
 }
 
 /** Recent average monthly savings from transactions, or null without any. */

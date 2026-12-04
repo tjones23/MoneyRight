@@ -9,7 +9,7 @@ export function SiteHeader({ user }: { user: User }) {
         <Link href="/" className="font-semibold tracking-tight text-accent">
           MoneyRight
         </Link>
-        {/* Five links outgrow a phone's width: they scroll sideways there rather than wrap. */}
+        {/* Six links outgrow a phone's width: they scroll sideways there rather than wrap. */}
         <nav className="flex min-w-0 flex-1 items-center gap-4 overflow-x-auto whitespace-nowrap text-sm text-muted">
 
           <Link href="/" className="hover:text-text">
@@ -17,6 +17,9 @@ export function SiteHeader({ user }: { user: User }) {
           </Link>
           <Link href="/spending" className="hover:text-text">
             Spending
+          </Link>
+          <Link href="/budget" className="hover:text-text">
+            Budget
           </Link>
           <Link href="/forecast" className="hover:text-text">
             Forecast
