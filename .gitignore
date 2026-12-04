@@ -37,3 +37,9 @@ next-env.d.ts
 # The database, its encryption key, and the Tailscale node's login keys.
 # Never commit this directory.
 /.moneyright/
+
+# where publish.command publishes to: this machine's own, never committed
+/.publish.local
+
+# Claude Code worktrees
+/.claude/worktrees/
