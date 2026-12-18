@@ -9,7 +9,7 @@ import { requireUser } from "@/server/auth";
 import { appContext } from "@/server/context";
 import { budgetContext, homeState } from "@/server/budget";
 import { listAccounts } from "@/server/finance";
-import { lineCents, monthOf, planFor, REGION_LABEL } from "@/lib/budget";
+import { cardPaymentWindow, lineCents, monthOf, planFor, REGION_LABEL } from "@/lib/budget";
 import { isTransfer } from "@/lib/cash-flow";
 import { addDays, todayKey } from "@/lib/local-date";
 import { formatCents, formatChange } from "@/lib/money";
@@ -127,7 +127,11 @@ export default async function BudgetLinePage({ params, searchParams }: PageProps
                 Statement {formatDay(plan.period.start)} – {formatDay(plan.period.end)}. Charges with their own line — a bill
                 charged to this card — count there instead.
                 {plan.cardPaymentsCents > 0 &&
-                  ` ${formatCents(plan.cardPaymentsCents)} paid to the card in ${formatMonth(month)}, last on ${formatDay(plan.paidDay!)}.`}
+                  ` ${formatCents(plan.cardPaymentsCents)} paid to the card ${
+                    plan.dueDay
+                      ? `toward the ${formatDay(plan.dueDay)} due date (since ${formatDay(cardPaymentWindow(plan.line, month).start)})`
+                      : `in ${formatMonth(month)}`
+                  }, last on ${formatDay(plan.paidDay!)}.`}
               </p>
             </div>
           )}

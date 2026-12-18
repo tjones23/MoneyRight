@@ -250,6 +250,16 @@ export function periodFor(line: BudgetLine, month: MonthKey): Period {
   return { start: `${month}-01`, end: monthEnd(month) };
 }
 
+/**
+ * The days a card's payments count toward `month`'s due date: from the day after
+ * last month's due date through this month's, so paying on Nov 28 counts for a
+ * bill due Dec 15. With no due day, the calendar month.
+ */
+export function cardPaymentWindow(line: BudgetLine, month: MonthKey): Period {
+  if (line.dueDay) return { start: addDays(dayIn(addMonths(month, -1), line.dueDay), 1), end: dayIn(month, line.dueDay) };
+  return { start: `${month}-01`, end: monthEnd(month) };
+}
+
 // ---------------------------------------------------------------------------
 // The month
 // ---------------------------------------------------------------------------
@@ -298,9 +308,9 @@ export interface LinePlan {
   isFuture: boolean;
   isComplete: boolean;
   status: LineStatus;
-  /** When it was paid or received; for a card, its latest payment this month. */
+  /** When it was paid or received; for a card, its latest payment toward this month's due date. */
   paidDay: DateKey | null;
-  /** A card: payments to it this calendar month. */
+  /** A card: payments to it since last month's due date (see cardPaymentWindow). */
   cardPaymentsCents: number;
   /** This month's due date, if it has a due day. */
   dueDay: DateKey | null;
@@ -357,11 +367,11 @@ export class BudgetContext {
     return (this.byLine.get(line.id) ?? []).filter((t) => t.day >= start && t.day <= end);
   }
 
-  /** Payments made to a card in a calendar month. */
+  /** Payments made to a card toward `month`'s due date: since last month's due date. */
   cardPayments(line: BudgetLine, month: MonthKey): BudgetTxn[] {
-    const end = monthEnd(month);
+    const { start, end } = cardPaymentWindow(line, month);
     return this.txns.filter(
-      (t) => t.accountId === line.accountId && t.amountCents < 0 && isMove(t) && t.day >= `${month}-01` && t.day <= end,
+      (t) => t.accountId === line.accountId && t.amountCents < 0 && isMove(t) && t.day >= start && t.day <= end,
     );
   }
 }
