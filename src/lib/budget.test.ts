@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assign,
   budgetedSavings,
+  cardPaymentWindow,
   BudgetContext,
   buildMonth,
   cashEvents,
@@ -181,6 +182,22 @@ describe("the month", () => {
     const b = buildMonth(context(), "2026-11");
     expect(b.billsDue).toBe(4);
     expect(b.billsPaid).toBe(4);
+  });
+
+  it("counts a card payment made after last month's due date toward this month's", () => {
+    expect(cardPaymentWindow({ ...CHASE, dueDay: 15 }, "2026-12")).toEqual({ start: "2026-11-16", end: "2026-12-15" });
+    expect(cardPaymentWindow({ ...CHASE, dueDay: null }, "2026-12")).toEqual({ start: "2026-12-01", end: "2026-12-31" });
+    const card = { ...CHASE, dueDay: 15 };
+    const pay = { category: "LOAN_PAYMENTS", categoryDetailed: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT", accountId: CARD };
+    const txns = [
+      txn("2026-11-15", -40000, "PAYMENT THANK YOU", pay), // November's bill
+      txn("2026-11-28", -60000, "PAYMENT THANK YOU", pay), // December's, paid early
+    ];
+    const ctx = new BudgetContext([card], txns, new Map(), "cold", "2026-12-03");
+    const dec = planFor(ctx, card, "2026-12");
+    expect(dec.cardPaymentsCents).toBe(60000);
+    expect(dec.paidDay).toBe("2026-11-28");
+    expect(planFor(ctx, card, "2026-11").cardPaymentsCents).toBe(40000);
   });
 
   it("uses the statement cycle when the card has a closing day", () => {
